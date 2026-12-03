@@ -57,7 +57,14 @@ pub fn replace<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
 }
 
 pub struct UpdateLock {
-    _file: File,
+    file: File,
+}
+
+impl Drop for UpdateLock {
+    fn drop(&mut self) {
+        // A forked child can still hold this descriptor until it execs.
+        let _ = self.file.unlock();
+    }
 }
 
 fn lock_path() -> PathBuf {
@@ -78,14 +85,14 @@ fn legacy_holder_alive(file: &File) -> bool {
         .is_some_and(|pid| Path::new("/proc").join(pid.to_string()).exists())
 }
 
-fn try_lock(file: &File) -> Result<bool, String> {
+fn try_lock(file: File) -> Result<Option<UpdateLock>, String> {
     // SAFETY: flock acts only on this open descriptor and touches no memory.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
-        return Ok(true);
+        return Ok(Some(UpdateLock { file }));
     }
     let error = std::io::Error::last_os_error();
     if error.kind() == std::io::ErrorKind::WouldBlock {
-        Ok(false)
+        Ok(None)
     } else {
         Err(format!("could not lock the updater: {error}"))
     }
@@ -95,7 +102,10 @@ fn holder_alive(path: &Path) -> bool {
     let Ok(file) = omaflow_core::fsutil::open_private(path) else {
         return false;
     };
-    !matches!(try_lock(&file), Ok(true)) || legacy_holder_alive(&file)
+    match try_lock(file) {
+        Ok(Some(lock)) => legacy_holder_alive(&lock.file),
+        Ok(None) | Err(_) => true,
+    }
 }
 
 impl UpdateLock {
@@ -106,7 +116,7 @@ impl UpdateLock {
     fn acquire_at(path: &Path) -> Result<Self, String> {
         let parent = path.parent().ok_or("the update lock has no parent")?;
         omaflow_core::fsutil::private_dir(parent)?;
-        let mut file = match OpenOptions::new()
+        let file = match OpenOptions::new()
             .create_new(true)
             .read(true)
             .write(true)
@@ -120,15 +130,16 @@ impl UpdateLock {
             }
             Err(error) => return Err(format!("could not create {}: {error}", path.display())),
         };
-        if !try_lock(&file)? || legacy_holder_alive(&file) {
-            return Err("another OmaFlow update is already running".into());
-        }
+        let mut lock = try_lock(file)?
+            .filter(|lock| !legacy_holder_alive(&lock.file))
+            .ok_or("another OmaFlow update is already running")?;
         // A live old updater still owns a numeric PID file. Migrate only after
         // it exits; new holders use flock and never unlink the shared inode.
-        file.set_len(0).map_err(|error| error.to_string())?;
-        file.write_all(b"flock\n")
+        lock.file.set_len(0).map_err(|error| error.to_string())?;
+        lock.file
+            .write_all(b"flock\n")
             .map_err(|error| error.to_string())?;
-        Ok(Self { _file: file })
+        Ok(lock)
     }
 }
 
@@ -227,6 +238,22 @@ mod tests {
             assert!(path.is_file());
             assert!(!holder_alive(&path));
         }
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn finishing_an_update_releases_the_lock_with_an_inherited_descriptor() {
+        let directory = lock_directory();
+        let path = directory.join("runner.lock");
+        let lock = UpdateLock::acquire_at(&path).unwrap();
+        // A child between fork and exec holds a duplicate of this descriptor.
+        let inherited = lock.file.try_clone().unwrap();
+        assert!(holder_alive(&path));
+
+        drop(lock);
+        assert!(!holder_alive(&path));
+        assert!(UpdateLock::acquire_at(&path).is_ok());
+        drop(inherited);
         fs::remove_dir_all(directory).unwrap();
     }
 

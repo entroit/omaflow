@@ -2,10 +2,11 @@
   "schemaVersion": 1,
   "pluginId": "entroit.omaflow",
   "version": "0.22.1",
-  "summary": "Set up by itself after the plugin is added, with no extra package to install.",
+  "summary": "OmaFlow installs its native app and user services on first enable.",
   "changes": [
-    "Start setup automatically after omarchy plugin add",
-    "Check releases with OmaFlow's own signature and openssl instead of github-cli"
+    "Start the required app and service setup on first enable",
+    "Check releases with OmaFlow's own signature and openssl instead of github-cli",
+    "Release the updater lock when an update finishes"
   ],
   "binary": {
     "target": "x86_64-unknown-linux-gnu",
