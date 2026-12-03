@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
   "pluginId": "entroit.omaflow",
-  "version": "0.22.1",
-  "summary": "OmaFlow installs its native app and user services on first enable.",
+  "version": "0.22.2",
+  "summary": "OmaFlow can check for updates after the marketplace catalogue grew.",
   "changes": [
-    "Start the required app and service setup on first enable",
-    "Check releases with OmaFlow's own signature and openssl instead of github-cli",
-    "Release the updater lock when an update finishes"
+    "Allow the updater to read marketplace catalogues up to 64 MiB"
   ],
   "binary": {
     "target": "x86_64-unknown-linux-gnu",

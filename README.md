@@ -69,6 +69,11 @@ Omarchy's own `omarchy plugin update` works too. The window then shows
 **Finish updating to** the new version, and one click downloads and verifies
 that release's app and restarts its services.
 
+If **Check now** cannot download the marketplace catalogue in OmaFlow 0.22.1
+or earlier, run `omarchy plugin update entroit.omaflow` once, then choose
+**Finish updating to** the new version in OmaFlow. This keeps your settings
+and models.
+
 An update waits for an active dictation to finish. OmaFlow then switches the
 plugin and daemon together, checks the new service, and restores the previous
 release if that check fails, with a notification that says so. It never installs the repository's current branch

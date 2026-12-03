@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 pub const CATALOG_URL: &str =
     "https://raw.githubusercontent.com/omacom/omarchy-plugin-marketplace/main/site/catalog.json";
 pub const CANONICAL_REPOSITORY: &str = "https://github.com/entroit/omaflow";
-pub const CATALOG_LIMIT: usize = 16 * 1024 * 1024;
+pub const CATALOG_LIMIT: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -115,6 +115,14 @@ mod tests {
             .unwrap();
         assert_eq!(parsed.0, sha);
         assert_eq!(parsed.1, "");
+    }
+
+    #[test]
+    fn reads_omaflow_from_a_catalog_larger_than_16_mib() {
+        let sha = "72b8f489284c9c08e1c65f73140f4c74a762bd52";
+        let mut bytes = catalog("verified", sha, sha);
+        bytes.resize(19 * 1024 * 1024, b' ');
+        assert_eq!(parse_catalog(&bytes), Ok(Some((sha.into(), String::new()))));
     }
 
     #[test]
