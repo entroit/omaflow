@@ -9,8 +9,8 @@
   "binary": {
     "target": "x86_64-unknown-linux-gnu",
     "path": "dist/bin/x86_64-unknown-linux-gnu/omaflow",
-    "bytes": 2963704,
-    "sha256": "122273ad9e1d75d886f28fe03b33d7f9ededf9cf67082b5232215e78b3f11588"
+    "bytes": 2963688,
+    "sha256": "37c4449e89c2e81865dc1e17f9a892e81663c3882ac6ca80d198516599832f40"
   },
   "stateSchemaVersion": 4
 }
